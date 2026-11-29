@@ -26,8 +26,14 @@ def capture(args):
             return codec.parse_buffer(port.read(port.in_waiting or 1)) or []
 
         target = None
-        end = time.monotonic() + 10
+        next_heartbeat = time.monotonic()
+        end = next_heartbeat + 10
         while target is None and time.monotonic() < end:
+            now = time.monotonic()
+            if now >= next_heartbeat:
+                # PX4 USB auto-detection waits for a heartbeat before starting MAVLink.
+                codec.heartbeat_send(mav.MAV_TYPE_GENERIC, mav.MAV_AUTOPILOT_INVALID, 0, 0, 0)
+                next_heartbeat = now + 1
             for msg in packets():
                 if (msg.get_type() == "HEARTBEAT" and msg.get_srcComponent() == 1
                         and msg.autopilot == mav.MAV_AUTOPILOT_PX4):
